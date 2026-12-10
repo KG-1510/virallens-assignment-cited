@@ -1,0 +1,13 @@
+{
+  "name": "virallens-assignment",
+  "private": true,
+  "workspaces": ["api", "web"],
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "db:migrate": "npm run db:migrate -w api",
+    "test": "npm test -w api",
+    "typecheck": "npm run typecheck -w api && npm run typecheck -w web",
+    "build": "npm run build -w api && npm run build -w web"
+  },
+  "engines": { "node": ">=20.9.0" }
+}
