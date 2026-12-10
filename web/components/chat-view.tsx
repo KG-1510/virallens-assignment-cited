@@ -166,7 +166,10 @@ export function ChatView({ conversationId, initialQuestion }: { conversationId?:
       .finally(() => setLoading(false));
   }, [conversationId, router]);
 
-  useEffect(() => bottom.current?.scrollIntoView({ block: "end" }), [messages]);
+  useEffect(() => {
+    // Braces matter: scrollIntoView returns a Promise in newer browsers, and an effect must not return one.
+    void bottom.current?.scrollIntoView({ block: "end" });
+  }, [messages]);
   useEffect(() => {
     const el = textarea.current;
     if (!el) return;

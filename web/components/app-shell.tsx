@@ -9,7 +9,7 @@ import { Wordmark } from "./logo";
 import { ThemeToggle } from "./theme";
 
 type UploadItem = { key: string; name: string; state: "working" | "done" | "error"; note?: string };
-type Health = { ai: boolean; vectors: boolean };
+type Health = { ai: boolean };
 
 type Ctx = {
   user: User;
@@ -65,11 +65,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       })
       .catch((err) => {
         if (err instanceof ApiError && err.status === 401) router.replace("/login");
-        else setHealth({ ai: false, vectors: false });
+        else setHealth({ ai: false });
       });
   }, [router, refreshDocs, refreshConversations]);
 
-  useEffect(() => setMenuOpen(false), [pathname]);
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [pathname]);
 
   const uploadFiles = useCallback(
     async (list: FileList | File[]) => {
@@ -246,10 +248,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </button>
             <Wordmark className="text-sm" />
           </header>
-          {health && (!health.ai || !health.vectors) && (
+          {health && !health.ai && (
             <div role="status" className="flex items-center gap-2 border-b border-line bg-subtle px-4 py-2 text-sm text-muted">
               <AlertTriangle size={14} className="shrink-0 text-danger" />
-              Setup needed: add {[!health.ai && "GEMINI_API_KEY", !health.vectors && "QDRANT_URL"].filter(Boolean).join(" and ")} to api/.env, then restart.
+              Setup needed: add GEMINI_API_KEY to api/.env, then restart the API.
             </div>
           )}
           <main className="min-h-0 flex-1">{children}</main>

@@ -7,7 +7,6 @@ import { AppError } from "../errors";
 import { ingestDocument } from "../ingest/pipeline";
 import { pca2d } from "../rag/pca";
 import { hydrate } from "../rag/retrieve";
-import { countDocumentVectors, deleteDocumentVectors, scrollUserVectors } from "../rag/vectors";
 
 // Files are parsed in memory. The original is kept in Postgres (not object storage) so that
 // deleting a document removes it in the same transaction as everything derived from it.
@@ -40,8 +39,8 @@ documentsRouter.delete("/:id", async (req, res) => {
   const owned = await query("select 1 from documents where id = $1 and user_id = $2", [id, uid]);
   if (!owned.length) throw new AppError(404, "Document not found.");
 
-  // Vectors go first. If this fails, nothing has been deleted and the user can retry.
-  await deleteDocumentVectors(uid, id);
+  // One transaction: the document, its passages, their embeddings, the stored original and
+  // any answer that quoted it are all removed, or none of them are.
   const redacted = await transaction(async (q) => {
     // Answers that quoted this document are derived from it, so they go too.
     const hit = await q<{ id: string }>(
@@ -50,11 +49,11 @@ documentsRouter.delete("/:id", async (req, res) => {
         where user_id = $1 and citations @> $2::jsonb returning id`,
       [uid, JSON.stringify([{ documentId: id }])],
     );
-    await q("delete from documents where id = $1 and user_id = $2", [id, uid]); // chunks and the stored file cascade
+    await q("delete from documents where id = $1 and user_id = $2", [id, uid]); // chunks, embeddings and the stored file cascade
     return hit.length;
   });
-  const vectorsRemaining = await countDocumentVectors(uid, id);
-  res.json({ deleted: true, vectorsRemaining, answersRemoved: redacted });
+  const left = await query<{ n: number }>("select count(*)::int as n from chunks where document_id = $1", [id]);
+  res.json({ deleted: true, passagesRemaining: left[0]?.n ?? 0, answersRemoved: redacted });
 });
 
 const MIME: Record<string, string> = {
@@ -108,7 +107,13 @@ documentsRouter.get("/:id/file", async (req, res) => {
 /** A 2D projection of the user's chunk embeddings, for the knowledge-base map. */
 documentsRouter.get("/map", async (_req, res) => {
   const uid = userId(res);
-  const points = await scrollUserVectors(uid, 1500);
+  const rows = await query<{ id: string; embedding: string }>(
+    `select c.id, c.embedding::text as embedding
+       from chunks c join documents d on d.id = c.document_id and d.version = c.version
+      where c.user_id = $1 order by c.document_id, c.idx limit 1500`,
+    [uid],
+  );
+  const points = rows.map((r) => ({ id: r.id, vector: JSON.parse(r.embedding) as number[] }));
   const chunks = await hydrate(uid, points.map((p) => p.id));
   const live = new Map(chunks.map((c) => [c.id, c]));
   const kept = points.filter((p) => live.has(p.id));

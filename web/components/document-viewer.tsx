@@ -30,7 +30,9 @@ export function DocumentViewer({ id, chunkId, page }: { id: string; chunkId?: st
       });
   }, [id, router]);
 
-  useEffect(() => cited.current?.scrollIntoView({ block: "center" }), [data]);
+  useEffect(() => {
+    void cited.current?.scrollIntoView({ block: "center" });
+  }, [data]);
 
   if (error) return <p className="grid min-h-dvh place-items-center px-6 text-center text-muted">{error}</p>;
   if (!data) {

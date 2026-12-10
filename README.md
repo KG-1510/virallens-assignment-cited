@@ -6,7 +6,7 @@ Built for the ViralLens take-home. TypeScript throughout: Next.js + Tailwind (`w
 
 ## Run it
 
-Needs Node 20.9+ and three free accounts: [Neon](https://neon.tech) (Postgres), [Qdrant Cloud](https://cloud.qdrant.io) (vectors), [Google AI Studio](https://aistudio.google.com/apikey) (Gemini key).
+Needs Node 20.9+ and two free accounts: [Neon](https://neon.tech) (Postgres with pgvector) and [Google AI Studio](https://aistudio.google.com/apikey) (Gemini key).
 
 ```bash
 npm install
@@ -16,7 +16,7 @@ npm install
 cp api/.env.example api/.env
 ```
 
-Fill in `DATABASE_URL`, `JWT_SECRET`, `GEMINI_API_KEY`, `QDRANT_URL` and `QDRANT_API_KEY` in `api/.env`, then:
+Fill in `DATABASE_URL`, `JWT_SECRET` and `GEMINI_API_KEY` in `api/.env`, then:
 
 ```bash
 npm run db:migrate
@@ -32,14 +32,14 @@ Open http://localhost:3300. `npm test` runs the unit tests.
 
 ```
 Browser ──/api/*──▶ Next.js (proxy) ──▶ Express
-                                          ├─ Neon Postgres: users, documents, passage text, chats   (source of truth)
-                                          ├─ Qdrant: passage vectors + ids only                     (search index)
+                                          ├─ Neon Postgres + pgvector: users, documents, originals,
+                                          │  passage text, passage embeddings, chats
                                           └─ Gemini: embeddings and answers
 ```
 
-**Upload.** The file is parsed in memory into pages of lines (PDF, Word, PowerPoint, TXT, MD), split into passages of about 1,200 characters, embedded, and stored: passage text and the original file in Postgres, vectors in Qdrant. A two-sentence summary and three suggested questions are generated so you can see what a document covers before asking.
+**Upload.** The file is parsed in memory into pages of lines (PDF, Word, PowerPoint, TXT, MD), split into passages of about 1,200 characters, embedded, and stored in Postgres: the original file, the passage text and each passage's embedding. A two-sentence summary and three suggested questions are generated so you can see what a document covers before asking.
 
-**Ask.** A follow-up is first rewritten into a standalone question. The question is searched two ways, by meaning (Qdrant) and by keyword (Postgres full-text), and the two rankings are merged with reciprocal rank fusion. The top eight passages go to the model with instructions to answer only from them and cite each fact. The answer streams to the screen with a thought chain showing each step, and is checked before it is saved.
+**Ask.** A follow-up is first rewritten into a standalone question. The question is searched two ways, by meaning (pgvector cosine distance) and by keyword (Postgres full-text), and the two rankings are merged with reciprocal rank fusion. The top eight passages go to the model with instructions to answer only from them and cite each fact. The answer streams to the screen with a thought chain showing each step, and is checked before it is saved.
 
 **Verify.** Every citation opens the document in a new tab at the cited page, with the cited passage highlighted. For PDFs you see the real file beside the text that was read from it, so a misread table is visible.
 
@@ -51,10 +51,10 @@ Each user quote in the brief maps to one mechanism.
 Three gates. If retrieval finds nothing close, the model is never called. The model is told to reply `NOT_FOUND` when the passages lack the answer. Finally, code checks the citations: markers pointing at no real source are stripped, and an answer left with no valid citation is replaced by "I couldn't find that in your documents." Trade-off: the app will sometimes refuse a question it could have answered, and small talk gets the same refusal. That is the right way to be wrong for someone making decisions on these answers.
 
 **"My documents are private."**
-The user id comes only from the signed session cookie, and it is in every SQL query and every vector filter. The vector index is not trusted on its own: each hit is re-loaded from Postgres with the user id and dropped if it does not match. Qdrant stores vectors and ids, never text, so a leak there exposes no content. Passwords are hashed with bcrypt (cost 12).
+The user id comes only from the signed session cookie, and it is in every SQL query, including the vector search. Vector search is an exact scan inside one user's rows, so there is no shared index where a filter could be applied too late. Passages are checked against the user id a second time at the moment they are handed to the model. Passwords are hashed with bcrypt (cost 12).
 
 **"I can't have answers coming from the old one."**
-Uploading a file with the same name creates the next version. The new version is built beside the old one and activated by one `UPDATE`; retrieval only reads the active version, so no answer mixes the two. Old passages and vectors are then deleted. If the new upload fails, the old version stays live and the UI says so. Old answers that cited a replaced version are flagged.
+Uploading a file with the same name creates the next version. The new version is built beside the old one and activated by one `UPDATE`; retrieval only reads the active version, so no answer mixes the two. Old passages and their embeddings are deleted in the same transaction. If the new upload fails, the old version stays live and the UI says so. Old answers that cited a replaced version are flagged.
 
 **"Long PDFs full of tables."**
 PDF text comes with coordinates. Lines are rebuilt from them, and wide horizontal gaps become cell separators, so a table row stays one line with its columns. The chunker never cuts a line, and a passage that starts mid-table repeats the header row so numbers keep their column names. Citations carry page numbers.
@@ -63,13 +63,14 @@ PDF text comes with coordinates. Lines are rebuilt from them, and wide horizonta
 Each document gets a summary and suggested questions. Because the author is unknown, document text is treated as untrusted input: it is fenced in tags it cannot close, and the model is told not to follow instructions inside it.
 
 **"When I delete something, I expect it to be gone."**
-Delete removes the vectors, the passages, the stored original, the document row, and any saved answer that quoted it, then counts what remains in the vector index and returns that number (it should be 0). The original lives in Postgres, not object storage, precisely so it is removed in the same transaction as everything derived from it.
+Delete is one database transaction: the passages, their embeddings, the stored original, the document row, and any saved answer that quoted it all go, or nothing does. The API then counts what is left and returns the number (0). This is the reason everything lives in one database.
 
 **Stack choices**
-- *Qdrant plus Postgres, not pgvector alone.* A dedicated vector database is the more realistic production shape, but two stores can disagree. I made Postgres the single source of truth and Qdrant a disposable index, so a stale vector can never surface: at worst a search returns fewer results.
+- *pgvector in Postgres, not a separate vector database.* I started with Qdrant Cloud; its free tier stopped accepting new clusters mid-build, which forced the question. One database is the better answer for this product anyway: privacy is one `WHERE user_id` clause, version swaps and deletes are one transaction, and there is no second system to drift out of sync. Search is an exact scan per user, which is perfect recall and fast at this size. The cost comes later: past roughly 100k passages per user it needs an approximate index with filtered search.
+- *A chain of Gemini models.* The newest free model returned "overloaded" during testing, so chat calls fall back through three models in order.
 - *Gemini free tier.* Reviewers can run this at no cost. The price is rate limits, hence the upload caps and sequential uploads.
 - *Express on Vercel serverless.* One platform, zero servers. The price is a 4.5 MB request limit, so uploads are capped at 4 MB, and ingestion must finish within one function invocation.
-- *No RAG framework.* The pipeline is about 500 lines I can explain line by line. From the "RAG from scratch" material I kept three ideas that earn their cost: query rewriting for follow-ups, rank fusion, and a corrective gate that abstains. I left out multi-query, HyDE and re-ranking: each adds a model call per question, which the free tier cannot afford, and none fixes a failure I observed.
+- *No RAG framework.* The pipeline is about 600 lines I can explain line by line. From the "RAG from scratch" material I kept three ideas that earn their cost: query rewriting for follow-ups, rank fusion, and a corrective gate that abstains. I left out multi-query, HyDE and re-ranking: each adds a model call per question, which the free tier cannot afford, and none fixes a failure I observed.
 
 ## What I chose not to build
 
@@ -84,7 +85,7 @@ Delete removes the vectors, the passages, the stored original, the document row,
 
 1. **A confident wrong answer with a real citation.** The gates prove an answer cites a real passage, not that the passage supports the claim. A misread table cell would pass. Mitigation today: the cited passage is one click away. Next: a second model pass that checks each sentence against its source.
 2. **Table extraction is heuristic.** Merged cells, rotated text and multi-line cells will come out wrong, and the failure is silent. The embedded-passage map and source snippets make it inspectable, but not obvious.
-3. **Two data stores.** If Qdrant is down, deletes fail safe (nothing is removed) but uploads fail too. Orphan vectors after a crash are harmless to privacy, since Postgres re-checks every hit, but they cost space.
+3. **Exact vector search does not scale forever.** It is the right call for a first version and a liability at 100k+ passages per user.
 4. **Free-tier quotas.** A reviewer uploading several long PDFs quickly can exhaust the embedding quota. The app retries, then reports it plainly.
 5. **Rate limiting is per serverless instance.** It slows password guessing but does not stop a distributed attempt. Production needs a shared limiter.
 6. **Voice input** uses the browser's speech recognition, which in Chrome sends audio to Google. It only runs when the mic button is pressed.

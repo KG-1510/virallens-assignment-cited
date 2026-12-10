@@ -26,6 +26,9 @@ One screen. Sidebar: new chat, Chat, Knowledge base, history. Drop a file anywhe
 ## Limits
 4 MB per file (Vercel body limit), 80 pages, 240 passages per document. PDF, DOCX, PPTX, TXT, MD.
 
+## Amendment 2 (same day)
+Qdrant Cloud paused new free clusters, so vectors moved into Neon with pgvector (`chunks.embedding vector(768)`, exact cosine scan per user). References to Qdrant above describe the first draft. Delete and version swap are now single transactions.
+
 ## Amendment (same day)
 Original files are stored (Postgres `document_files`) so a citation can open the real document at the cited page in a new tab. This reverses the first draft, which discarded originals. Deletion still happens in one transaction.
 

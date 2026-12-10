@@ -23,7 +23,7 @@ app.use((req, res, next) => {
 });
 
 app.get("/api/health", (_req, res) => {
-  res.json({ ok: true, configured: { ai: Boolean(config.GEMINI_API_KEY), vectors: Boolean(config.QDRANT_URL) } });
+  res.json({ ok: true, configured: { ai: Boolean(config.GEMINI_API_KEY) } });
 });
 app.use("/api/auth", authRouter);
 app.use("/api/documents", requireAuth, documentsRouter);

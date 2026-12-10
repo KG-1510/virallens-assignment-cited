@@ -29,6 +29,28 @@ async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
+/**
+ * Runs a chat call against each configured model in turn. An overloaded or rate-limited model
+ * gets one short retry, then the next model is tried, so one busy model does not fail the answer.
+ */
+async function withChatModel<T>(fn: (model: string) => Promise<T>): Promise<T> {
+  let last: unknown;
+  for (const model of config.GEMINI_CHAT_MODELS) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        return await fn(model);
+      } catch (err) {
+        last = err;
+        const status = (err as { status?: number }).status;
+        if (status !== 429 && status !== 503) throw err;
+        if (attempt === 0) await sleep(1200);
+      }
+    }
+  }
+  const status = (last as { status?: number }).status;
+  throw new AppError(503, status === 429 ? "The free AI quota is exhausted for now. Try again in a minute." : "The AI model is overloaded right now. Try again in a moment.");
+}
+
 export type EmbedTask = "RETRIEVAL_DOCUMENT" | "RETRIEVAL_QUERY";
 
 export async function embed(texts: string[], taskType: EmbedTask): Promise<number[][]> {
@@ -55,9 +77,9 @@ export async function embed(texts: string[], taskType: EmbedTask): Promise<numbe
 type Prompt = { system: string; prompt: string; json?: boolean };
 
 export async function generateText({ system, prompt, json }: Prompt): Promise<string> {
-  const res = await withRetry(() =>
+  const res = await withChatModel((model) =>
     ai().models.generateContent({
-      model: config.GEMINI_CHAT_MODEL,
+      model,
       contents: prompt,
       config: { systemInstruction: system, temperature: 0, ...(json ? { responseMimeType: "application/json" } : {}) },
     }),
@@ -66,9 +88,9 @@ export async function generateText({ system, prompt, json }: Prompt): Promise<st
 }
 
 export async function* streamText({ system, prompt }: Prompt): AsyncGenerator<string> {
-  const stream = await withRetry(() =>
+  const stream = await withChatModel((model) =>
     ai().models.generateContentStream({
-      model: config.GEMINI_CHAT_MODEL,
+      model,
       contents: prompt,
       config: { systemInstruction: system, temperature: 0 },
     }),

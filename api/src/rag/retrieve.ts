@@ -2,7 +2,6 @@ import { config } from "../config";
 import { query } from "../db";
 import { rrf } from "./fusion";
 import { embed } from "./gemini";
-import { searchVectors } from "./vectors";
 
 export type Retrieved = {
   id: string;
@@ -15,10 +14,13 @@ export type Retrieved = {
   content: string;
 };
 
+/** pgvector's text form of a vector. */
+export const toVector = (v: number[]) => `[${v.join(",")}]`;
+
 /**
  * Loads chunks by id, but only those that belong to this user AND to the active version of a
- * ready document. This is the isolation boundary: whatever the vector index returns, a chunk
- * that fails this query is never shown to the model or the user.
+ * document. Both searches already filter the same way; this re-checks at the point where text
+ * is handed to the model, so a bug in a search query cannot leak another user's passage.
  */
 export async function hydrate(userId: string, ids: string[]): Promise<Retrieved[]> {
   if (!ids.length) return [];
@@ -33,6 +35,23 @@ export async function hydrate(userId: string, ids: string[]): Promise<Retrieved[
   );
   const byId = new Map(rows.map((r) => [r.id, r]));
   return ids.flatMap((id) => byId.get(id) ?? []);
+}
+
+/**
+ * Nearest passages by cosine distance, restricted to this user's active versions. This is an
+ * exact scan over one user's rows, not an approximate index: it has perfect recall, and a user
+ * filter can never be applied "after" the search and silently drop results.
+ */
+async function vectorSearch(userId: string, vector: number[], limit: number): Promise<{ id: string; score: number }[]> {
+  return query<{ id: string; score: number }>(
+    `select c.id, (1 - (c.embedding <=> $2::vector))::float8 as score
+       from chunks c
+       join documents d on d.id = c.document_id and d.version = c.version
+      where c.user_id = $1
+      order by c.embedding <=> $2::vector
+      limit $3`,
+    [userId, toVector(vector), limit],
+  );
 }
 
 async function keywordSearch(userId: string, text: string, limit: number): Promise<string[]> {
@@ -55,7 +74,7 @@ export type RetrievalResult = { chunks: Retrieved[]; confident: boolean };
 /** Hybrid retrieval: vector search and keyword search, merged by reciprocal rank fusion. */
 export async function retrieve(userId: string, question: string, k = 8): Promise<RetrievalResult> {
   const [vector] = await embed([question], "RETRIEVAL_QUERY");
-  const [dense, keyword] = await Promise.all([searchVectors(userId, vector!, 24), keywordSearch(userId, question, 24)]);
+  const [dense, keyword] = await Promise.all([vectorSearch(userId, vector!, 24), keywordSearch(userId, question, 24)]);
   const fused = rrf([dense.map((d) => d.id), keyword]).slice(0, k).map((f) => f.id);
   const chunks = await hydrate(userId, fused);
 

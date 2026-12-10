@@ -1,4 +1,6 @@
--- Idempotent schema. Postgres is the source of truth; Qdrant only indexes chunk ids.
+-- Idempotent schema. Everything lives in one Postgres database: accounts, documents, passage
+-- text and passage embeddings (pgvector).
+create extension if not exists vector;
 create table if not exists users (
   id uuid primary key default gen_random_uuid(),
   email text not null unique,
@@ -35,6 +37,8 @@ create table if not exists chunks (
   page_start integer not null,
   page_end integer not null,
   content text not null,
+  -- Must match EMBED_DIM. Searched with an exact scan inside one user's rows (see retrieve.ts).
+  embedding vector(768) not null,
   tsv tsvector generated always as (to_tsvector('english', content)) stored
 );
 create index if not exists chunks_user_idx on chunks (user_id);

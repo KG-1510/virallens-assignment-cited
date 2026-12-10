@@ -3,7 +3,7 @@ import { config } from "../config";
 import { query, transaction } from "../db";
 import { AppError } from "../errors";
 import { embed, generateText } from "../rag/gemini";
-import { deleteDocumentVectors, upsertVectors } from "../rag/vectors";
+import { toVector } from "../rag/retrieve";
 import { chunkPages } from "./chunk";
 import { parseFile } from "./parse";
 
@@ -72,12 +72,12 @@ export async function ingestDocument(userId: string, filename: string, buf: Buff
 
     await query("delete from chunks where document_id = $1 and version = $2", [doc.id, version]);
     await query(
-      `insert into chunks (id, document_id, user_id, version, idx, page_start, page_end, content)
-       select t.id, $1, $2, $3, t.idx, t.page_start, t.page_end, t.content
-         from unnest($4::uuid[], $5::int[], $6::int[], $7::int[], $8::text[]) as t(id, idx, page_start, page_end, content)`,
-      [doc.id, userId, version, ids, chunks.map((c) => c.idx), chunks.map((c) => c.pageStart), chunks.map((c) => c.pageEnd), chunks.map((c) => c.content)],
+      `insert into chunks (id, document_id, user_id, version, idx, page_start, page_end, content, embedding)
+       select t.id, $1, $2, $3, t.idx, t.page_start, t.page_end, t.content, t.embedding::vector
+         from unnest($4::uuid[], $5::int[], $6::int[], $7::int[], $8::text[], $9::text[])
+           as t(id, idx, page_start, page_end, content, embedding)`,
+      [doc.id, userId, version, ids, chunks.map((c) => c.idx), chunks.map((c) => c.pageStart), chunks.map((c) => c.pageEnd), chunks.map((c) => c.content), vectors.map(toVector)],
     );
-    await upsertVectors(userId, ids.map((id, i) => ({ id, vector: vectors[i]!, documentId: doc.id, version })));
 
     // The swap. After this statement the old version can no longer be retrieved.
     await transaction(async (q) => {
@@ -95,11 +95,9 @@ export async function ingestDocument(userId: string, filename: string, buf: Buff
         [doc.id, userId, buf],
       );
     });
-    await deleteDocumentVectors(userId, doc.id, version);
   } catch (err) {
     // Roll back the half-built version. A brand-new document is marked failed; an existing one keeps serving its old version.
     await query("delete from chunks where document_id = $1 and version = $2", [doc.id, version]).catch(() => {});
-    await deleteDocumentVectors(userId, doc.id, doc.version).catch(() => {});
     const message = err instanceof AppError ? err.message : "Processing failed. Please try again.";
     await query("update documents set status = $3, error = $4, updated_at = now() where id = $1 and user_id = $2", [
       doc.id,

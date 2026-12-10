@@ -10,9 +10,8 @@ For Codex, Cursor and other agents. Claude Code reads `CLAUDE.md`, which imports
 | `api/src/ingest/parse.ts` | PDF, DOCX, PPTX, TXT, MD to pages of lines. Rebuilds table rows from PDF text positions. |
 | `api/src/ingest/chunk.ts` | Page-aware chunks. Never splits a row; repeats table headers. |
 | `api/src/ingest/pipeline.ts` | Parse, chunk, embed, store, swap version, summarise. |
-| `api/src/rag/retrieve.ts` | Vector + keyword search, rank fusion, `hydrate` (the isolation boundary). |
+| `api/src/rag/retrieve.ts` | pgvector search + keyword search, rank fusion, `hydrate` (the second isolation check). |
 | `api/src/rag/answer.ts` | Prompt, follow-up rewriting, `finalizeAnswer` (the grounding gate). |
-| `api/src/rag/vectors.ts` | All Qdrant access. `tenantFilter` is the only filter builder. |
 | `api/src/routes/` | `documents.ts` (upload, list, delete, map, original file, passages), `chat.ts` (SSE chat, history). |
 | `api/src/schema.sql` | The whole database schema, idempotent. |
 | `web/components/app-shell.tsx` | Sidebar, session check, drag-and-drop uploads, shared state. |
@@ -22,9 +21,9 @@ For Codex, Cursor and other agents. Claude Code reads `CLAUDE.md`, which imports
 
 ## Rules in one screen
 - Answers without a valid citation are never shown. Retrieval misses return "not found" without calling the model.
-- `user_id` is in every query and every vector filter. It comes from the session cookie only.
-- Postgres decides what is visible; Qdrant is a disposable index.
-- Deletes remove vectors, chunks, the stored original, the document row and answers that cited it.
+- `user_id` is in every query, including vector search. It comes from the session cookie only.
+- One database (Neon Postgres with pgvector) holds everything, so a delete is one transaction.
+- Deletes remove passages, embeddings, the stored original, the document row and answers that cited it.
 - No RAG frameworks. No new dependencies without asking. No secrets in the repo. No document text in logs.
 
 ## Checks before you say done
