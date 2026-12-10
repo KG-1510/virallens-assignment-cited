@@ -4,7 +4,7 @@ import { ArrowLeft, Download, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { api, ApiError, type Doc } from "@/lib/api";
+import { api, ApiError, plural, type Doc } from "@/lib/api";
 import { FileIcon } from "./file-icon";
 import { Wordmark } from "./logo";
 import { ThemeToggle } from "./theme";
@@ -80,7 +80,7 @@ export function DocumentViewer({ id, chunkId, page }: { id: string; chunkId?: st
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-sm font-medium">{doc.filename}</h1>
           <p className="text-xs text-muted">
-            Version {doc.version} · {doc.pageCount} {unit.toLowerCase()}s · {passages.length} passages
+            Version {doc.version} · {plural(doc.pageCount, unit.toLowerCase())} · {plural(passages.length, "passage")}
           </p>
         </div>
         <a href={fileUrl} download={doc.filename} className="flex h-8 items-center gap-1.5 rounded-md border border-line px-2.5 text-xs font-medium hover:border-line-strong">

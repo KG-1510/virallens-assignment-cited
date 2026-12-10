@@ -31,7 +31,7 @@ function ThoughtChain({ steps, live }: { steps: Step[]; live: boolean }) {
         className="flex items-center gap-2 text-[13px] text-muted transition-colors enabled:hover:text-fg"
       >
         {live ? <ThinkingOrb state="searching" size={20} theme={theme} aria-hidden="true" /> : <Check size={13} />}
-        {live ? (steps[steps.length - 1]?.label ?? "Thinking") : `How this was answered · ${steps.length} steps`}
+        {live ? (steps[steps.length - 1]?.label ?? "Thinking") : `How this was answered · ${steps.length} ${steps.length === 1 ? "step" : "steps"}`}
         {!live && <ChevronDown size={13} className={`transition-transform ${open ? "rotate-180" : ""}`} />}
       </button>
       {shown && steps.length > 0 && (

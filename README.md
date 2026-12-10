@@ -28,6 +28,17 @@ npm run dev
 
 Open http://localhost:3300. `npm test` runs the unit tests.
 
+## Deploy to Vercel
+
+Two Vercel projects from the same repository.
+
+1. **API project.** Root Directory `api`. Framework preset: Express (or Other). Environment variables: `DATABASE_URL`, `JWT_SECRET`, `GEMINI_API_KEY`, `GEMINI_CHAT_MODELS`, and `WEB_ORIGIN` set to the web project's URL, for example `https://cited-web.vercel.app`. Enable "Include files outside the Root Directory" so the workspace lockfile is used.
+2. **Web project.** Root Directory `web`. Framework preset: Next.js. Environment variable: `API_URL` set to the API project's URL, with no trailing slash.
+3. Run `npm run db:migrate` once against the production database (locally, with the production `DATABASE_URL` in `api/.env`).
+4. Open the web URL and sign up. If sign-up returns "Request blocked", `WEB_ORIGIN` does not exactly match the web URL.
+
+Function duration: ingesting a long PDF can take 30 to 60 seconds, so set the API project's max duration to 60 seconds or more.
+
 ## How it works
 
 ```

@@ -3,12 +3,12 @@
 import { AlertTriangle, Loader2, MessageSquare, Trash2, UploadCloud } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { api, ApiError, formatBytes, type Doc, type MapPoint } from "@/lib/api";
+import { api, ApiError, formatBytes, plural, type Doc, type MapPoint } from "@/lib/api";
 import { ACCEPT, FORMATS, useApp } from "./app-shell";
 import { FileIcon } from "./file-icon";
 
 const PALETTE = ["#0070f3", "#f5a623", "#17a34a", "#e5484d", "#8e4ec6", "#12a594", "#e93d82", "#978365"];
-const unitLabel = (d: Doc) => (d.kind === "pdf" ? "pages" : d.kind === "pptx" ? "slides" : "sections");
+const unitLabel = (d: Doc) => (d.kind === "pdf" ? "page" : d.kind === "pptx" ? "slide" : "section");
 
 function EmbeddingMap({ docs, colors, focus }: { docs: Doc[]; colors: Map<string, string>; focus: string | null }) {
   const [points, setPoints] = useState<MapPoint[] | null>(null);
@@ -91,7 +91,7 @@ function EmbeddingMap({ docs, colors, focus }: { docs: Doc[]; colors: Map<string
             <p className="mt-1 line-clamp-2 text-muted">{hover.preview}</p>
           </>
         ) : (
-          <p className="text-muted">{points?.length ? `${points.length} passages embedded. Hover a dot to read it.` : " "}</p>
+          <p className="text-muted">{points?.length ? `${plural(points.length, "passage")} embedded. Hover a dot to read it.` : " "}</p>
         )}
       </div>
     </section>
@@ -139,7 +139,7 @@ function DocumentRow({ doc, color, onFocus }: { doc: Doc; color: string; onFocus
             {doc.status === "failed" && <span className="text-xs text-danger">Failed</span>}
           </p>
           <p className="mt-0.5 text-xs text-muted">
-            {doc.status === "ready" ? `${doc.pageCount} ${unitLabel(doc)} · ${doc.chunkCount} passages · ` : ""}
+            {doc.status === "ready" ? `${plural(doc.pageCount, unitLabel(doc))} · ${plural(doc.chunkCount, "passage")} · ` : ""}
             {formatBytes(doc.sizeBytes)} · updated {new Date(doc.updatedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
           </p>
           {(doc.error || error) && (

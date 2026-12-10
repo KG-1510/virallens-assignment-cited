@@ -27,6 +27,8 @@ const toCitation = (c: Retrieved, n: number): Citation => ({
 
 type Step = { label: string; detail?: string };
 
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
 const send = (res: Response, event: string, data: unknown) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
 
 export const chatRouter = Router();
@@ -119,7 +121,7 @@ chatRouter.post("/chat", async (req, res) => {
     step(
       "Searched your documents",
       chunks.length
-        ? `Meaning and keyword search found ${chunks.length} passages in ${files.slice(0, 3).join(", ")}${files.length > 3 ? ` and ${files.length - 3} more` : ""}`
+        ? `Meaning and keyword search found ${plural(chunks.length, "passage")} in ${files.slice(0, 3).join(", ")}${files.length > 3 ? ` and ${files.length - 3} more` : ""}`
         : "No passages matched",
     );
     if (!confident) {
@@ -145,7 +147,7 @@ chatRouter.post("/chat", async (req, res) => {
     step(
       "Checked the citations",
       final.status === "answered"
-        ? `Every cited source exists: ${final.used.length} of ${chunks.length} passages used`
+        ? `Every cited source exists: ${final.used.length} of ${plural(chunks.length, "passage")} used`
         : "The passages did not contain the answer, so none is given",
     );
     await finish(final.status, final.text, final.used.map((n) => toCitation(chunks[n - 1]!, n)));
