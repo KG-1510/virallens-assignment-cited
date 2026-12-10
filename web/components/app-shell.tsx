@@ -30,7 +30,8 @@ export const useApp = () => {
   return ctx;
 };
 
-export const ACCEPT = ".pdf,.pptx,.txt,.md";
+export const ACCEPT = ".pdf,.docx,.pptx,.txt,.md";
+export const FORMATS = "PDF, Word, PowerPoint, TXT or MD";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -259,7 +260,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div className="rise flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed border-fg px-14 py-12">
               <UploadCloud size={30} />
               <p className="text-lg font-medium">Drop to add to your knowledge base</p>
-              <p className="text-sm text-muted">PDF, PPTX, TXT or MD, up to {limits.maxUploadMb} MB each</p>
+              <p className="text-sm text-muted">{FORMATS}, up to {limits.maxUploadMb} MB each</p>
             </div>
           </div>
         )}

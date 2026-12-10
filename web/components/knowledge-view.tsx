@@ -1,10 +1,11 @@
 "use client";
 
-import { AlertTriangle, FileText, Loader2, MessageSquare, Presentation, Trash2, UploadCloud } from "lucide-react";
+import { AlertTriangle, Loader2, MessageSquare, Trash2, UploadCloud } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError, formatBytes, type Doc, type MapPoint } from "@/lib/api";
-import { ACCEPT, useApp } from "./app-shell";
+import { ACCEPT, FORMATS, useApp } from "./app-shell";
+import { FileIcon } from "./file-icon";
 
 const PALETTE = ["#0070f3", "#f5a623", "#17a34a", "#e5484d", "#8e4ec6", "#12a594", "#e93d82", "#978365"];
 const unitLabel = (d: Doc) => (d.kind === "pdf" ? "pages" : d.kind === "pptx" ? "slides" : "sections");
@@ -102,7 +103,6 @@ function DocumentRow({ doc, color, onFocus }: { doc: Doc; color: string; onFocus
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const Icon = doc.kind === "pptx" ? Presentation : FileText;
 
   async function remove() {
     setDeleting(true);
@@ -119,12 +119,17 @@ function DocumentRow({ doc, color, onFocus }: { doc: Doc; color: string; onFocus
   return (
     <li className="px-4 py-4" onMouseEnter={() => onFocus(doc.id)} onMouseLeave={() => onFocus(null)}>
       <div className="flex items-start gap-3">
-        <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-md border border-line" style={{ color }}>
-          <Icon size={15} />
-        </span>
+        <FileIcon kind={doc.kind} size={30} />
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="truncate text-sm font-medium">{doc.filename}</span>
+            <span className="size-2 shrink-0 rounded-full" style={{ background: color }} title="Colour on the knowledge map" />
+            {doc.status === "ready" ? (
+              <a href={`/view/${doc.id}`} target="_blank" rel="noopener" className="truncate text-sm font-medium underline-offset-4 hover:underline">
+                {doc.filename}
+              </a>
+            ) : (
+              <span className="truncate text-sm font-medium">{doc.filename}</span>
+            )}
             {doc.version > 1 && <span className="rounded border border-line px-1.5 text-[11px] text-muted">version {doc.version}</span>}
             {doc.status === "processing" && (
               <span className="flex items-center gap-1 text-xs text-muted">
@@ -218,7 +223,7 @@ export function KnowledgeView() {
                 <UploadCloud size={22} className="text-muted" />
                 <span className="text-sm font-medium">Drop files here or click to upload</span>
                 <span className="text-xs text-muted">
-                  PDF, PPTX, TXT or MD · up to {limits.maxUploadMb} MB and {limits.maxPages} pages each
+                  {FORMATS} · up to {limits.maxUploadMb} MB and {limits.maxPages} pages each
                 </span>
               </button>
             ) : (

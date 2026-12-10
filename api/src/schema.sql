@@ -63,5 +63,13 @@ create table if not exists messages (
 create index if not exists messages_conv_idx on messages (conversation_id, created_at);
 create index if not exists messages_citations_idx on messages using gin (citations jsonb_path_ops);
 
+-- The original file, kept so a citation can open the real document. One row per document:
+-- replaced when a new version is activated, removed with the document.
+create table if not exists document_files (
+  document_id uuid primary key references documents(id) on delete cascade,
+  user_id uuid not null references users(id) on delete cascade,
+  bytes bytea not null
+);
+
 -- The retrieval steps shown as the "thought chain" under an answer.
 alter table messages add column if not exists steps jsonb not null default '[]';

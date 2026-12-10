@@ -24,7 +24,10 @@ Ask: rewrite follow-ups to standalone, embed, vector search + Postgres keyword s
 One screen. Sidebar: new chat, Chat, Knowledge base, history. Drop a file anywhere. Knowledge base lists documents and shows a 2D map (PCA) of passage embeddings. Sign-in pages use a Three.js shader. Light and dark. Voice input via the browser's speech recognition.
 
 ## Limits
-4 MB per file (Vercel body limit), 80 pages, 240 passages per document. PDF, PPTX, TXT, MD.
+4 MB per file (Vercel body limit), 80 pages, 240 passages per document. PDF, DOCX, PPTX, TXT, MD.
+
+## Amendment (same day)
+Original files are stored (Postgres `document_files`) so a citation can open the real document at the cited page in a new tab. This reverses the first draft, which discarded originals. Deletion still happens in one transaction.
 
 ## Out of scope
-OCR for scanned PDFs, legacy .ppt, DOCX, sharing between users, password reset by email, storing original files.
+OCR for scanned PDFs, legacy .doc and .ppt, sharing between users, password reset by email.

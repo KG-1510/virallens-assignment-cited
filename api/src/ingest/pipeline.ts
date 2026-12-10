@@ -88,6 +88,12 @@ export async function ingestDocument(userId: string, filename: string, buf: Buff
         [doc.id, userId, version, parsed.kind, buf.length, hash, lastPage, chunks.length],
       );
       await q("delete from chunks where document_id = $1 and version <> $2", [doc.id, version]);
+      // The stored original is replaced in the same transaction, so preview never shows an old version.
+      await q(
+        `insert into document_files (document_id, user_id, bytes) values ($1, $2, $3)
+         on conflict (document_id) do update set bytes = excluded.bytes`,
+        [doc.id, userId, buf],
+      );
     });
     await deleteDocumentVectors(userId, doc.id, version);
   } catch (err) {

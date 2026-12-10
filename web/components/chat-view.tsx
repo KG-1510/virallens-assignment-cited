@@ -1,7 +1,7 @@
 "use client";
 
 import { BorderBeam } from "border-beam";
-import { ArrowUp, Check, ChevronDown, CircleSlash, FileText, Mic, Paperclip, Square } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, CircleSlash, ExternalLink, Mic, Paperclip, Square } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -10,7 +10,8 @@ import remarkGfm from "remark-gfm";
 import { ThinkingOrb } from "thinking-orbs";
 import { api, readEvents, type Citation, type Message, type Step } from "@/lib/api";
 import { useDictation } from "@/lib/speech";
-import { ACCEPT, useApp } from "./app-shell";
+import { ACCEPT, FORMATS, useApp } from "./app-shell";
+import { FileIcon, kindOf } from "./file-icon";
 import { useTheme } from "./theme";
 
 // Lets a brand-new conversation move to its own URL without refetching what is already on screen.
@@ -62,7 +63,7 @@ function Sources({ citations, open, onToggle }: { citations: Citation[]; open: n
             className={`flex max-w-full items-center gap-1.5 rounded-md border px-2 py-1 text-xs transition-colors ${open === c.n ? "border-fg bg-hover" : "border-line hover:border-line-strong"}`}
           >
             <span className="font-mono text-[11px] text-muted">{c.n}</span>
-            <FileText size={12} className="shrink-0 text-muted" />
+            <FileIcon kind={kindOf(c.filename)} size={16} />
             <span className="truncate">{c.filename}</span>
             <span className="shrink-0 text-muted">
               {c.unit} {c.page}
@@ -74,12 +75,21 @@ function Sources({ citations, open, onToggle }: { citations: Citation[]; open: n
         .filter((c) => c.n === open)
         .map((c) => (
           <figure key={c.n} className="rise mt-2 rounded-lg border border-line bg-subtle p-3.5">
-            <figcaption className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+            <figcaption className="mb-2.5 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs text-muted">
+              <FileIcon kind={kindOf(c.filename)} size={20} />
               <span className="font-medium text-fg">{c.filename}</span>
               <span>
                 {c.unit} {c.page} · version {c.version}
               </span>
               {c.superseded && <span className="rounded border border-danger/40 px-1.5 text-danger">A newer version has replaced this</span>}
+              <a
+                href={`/view/${c.documentId}?c=${c.chunkId}&p=${c.page}`}
+                target="_blank"
+                rel="noopener"
+                className="ml-auto flex items-center gap-1 rounded-md border border-line bg-bg px-2 py-1 font-medium text-fg transition-colors hover:border-line-strong"
+              >
+                Open at {c.unit} {c.page} <ExternalLink size={11} />
+              </a>
             </figcaption>
             <blockquote className="max-h-56 overflow-y-auto whitespace-pre-wrap font-mono text-[12px] leading-relaxed text-muted">{c.snippet}</blockquote>
           </figure>
@@ -230,7 +240,7 @@ export function ChatView({ conversationId, initialQuestion }: { conversationId?:
               <p className="mt-2 text-[15px] text-muted">
                 {ready.length
                   ? "Every answer comes only from what you uploaded, with the page it came from. If it isn't there, you'll be told."
-                  : "Drop a PDF, PPTX, TXT or MD file anywhere on this page. It becomes your private knowledge base."}
+                  : `Drop a ${FORMATS} file anywhere on this page. It becomes your private knowledge base.`}
               </p>
               {ready.length === 0 && (
                 <button

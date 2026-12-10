@@ -25,7 +25,7 @@ export type User = { id: string; email: string };
 export type Doc = {
   id: string;
   filename: string;
-  kind: "pdf" | "pptx" | "txt" | "md";
+  kind: "pdf" | "pptx" | "docx" | "txt" | "md";
   sizeBytes: number;
   version: number;
   status: "processing" | "ready" | "failed";

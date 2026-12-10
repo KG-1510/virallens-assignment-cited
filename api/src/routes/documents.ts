@@ -9,7 +9,8 @@ import { pca2d } from "../rag/pca";
 import { hydrate } from "../rag/retrieve";
 import { countDocumentVectors, deleteDocumentVectors, scrollUserVectors } from "../rag/vectors";
 
-// Files are held in memory, parsed, and dropped. The original file is never stored.
+// Files are parsed in memory. The original is kept in Postgres (not object storage) so that
+// deleting a document removes it in the same transaction as everything derived from it.
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: config.MAX_UPLOAD_MB * 1024 * 1024, files: 1 } });
 
 const DOC_COLUMNS = `id, filename, kind, size_bytes as "sizeBytes", version, status, error, page_count as "pageCount",
@@ -35,7 +36,7 @@ documentsRouter.post("/", upload.single("file"), async (req, res) => {
 documentsRouter.delete("/:id", async (req, res) => {
   const uid = userId(res);
   const id = String(req.params.id);
-  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new AppError(404, "Document not found.");
+  if (!isUuid(id)) throw new AppError(404, "Document not found.");
   const owned = await query("select 1 from documents where id = $1 and user_id = $2", [id, uid]);
   if (!owned.length) throw new AppError(404, "Document not found.");
 
@@ -49,11 +50,59 @@ documentsRouter.delete("/:id", async (req, res) => {
         where user_id = $1 and citations @> $2::jsonb returning id`,
       [uid, JSON.stringify([{ documentId: id }])],
     );
-    await q("delete from documents where id = $1 and user_id = $2", [id, uid]); // chunks cascade
+    await q("delete from documents where id = $1 and user_id = $2", [id, uid]); // chunks and the stored file cascade
     return hit.length;
   });
   const vectorsRemaining = await countDocumentVectors(uid, id);
   res.json({ deleted: true, vectorsRemaining, answersRemoved: redacted });
+});
+
+const MIME: Record<string, string> = {
+  pdf: "application/pdf",
+  txt: "text/plain; charset=utf-8",
+  md: "text/plain; charset=utf-8",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+};
+
+const isUuid = (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+
+/** The document's passages in order, for the viewer that shows where a citation came from. */
+documentsRouter.get("/:id/passages", async (req, res) => {
+  const uid = userId(res);
+  const id = String(req.params.id);
+  if (!isUuid(id)) throw new AppError(404, "Document not found.");
+  const doc = (await query(`select ${DOC_COLUMNS} from documents where id = $1 and user_id = $2`, [id, uid]))[0];
+  if (!doc) throw new AppError(404, "Document not found.");
+  const passages = await query(
+    `select c.id, c.page_start as "page", c.content
+       from chunks c join documents d on d.id = c.document_id and d.version = c.version
+      where c.document_id = $1 and c.user_id = $2 order by c.idx`,
+    [id, uid],
+  );
+  res.json({ document: doc, passages });
+});
+
+/** The original file. PDFs and text open in the browser; Office files download. */
+documentsRouter.get("/:id/file", async (req, res) => {
+  const uid = userId(res);
+  const id = String(req.params.id);
+  if (!isUuid(id)) throw new AppError(404, "Document not found.");
+  const row = (
+    await query<{ bytes: Buffer; kind: string; filename: string }>(
+      `select f.bytes, d.kind, d.filename from document_files f join documents d on d.id = f.document_id
+        where f.document_id = $1 and f.user_id = $2 and d.user_id = $2`,
+      [id, uid],
+    )
+  )[0];
+  if (!row) throw new AppError(404, "Document not found.");
+  const inline = row.kind === "pdf" || row.kind === "txt" || row.kind === "md";
+  res.setHeader("Content-Type", MIME[row.kind] ?? "application/octet-stream");
+  res.setHeader("Content-Disposition", `${inline ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(row.filename)}`);
+  // An uploaded file must never run as a page on our origin.
+  if (row.kind !== "pdf") res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
+  res.setHeader("Cache-Control", "private, no-store");
+  res.send(row.bytes);
 });
 
 /** A 2D projection of the user's chunk embeddings, for the knowledge-base map. */

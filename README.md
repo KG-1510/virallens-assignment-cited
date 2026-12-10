@@ -37,9 +37,11 @@ Browser ──/api/*──▶ Next.js (proxy) ──▶ Express
                                           └─ Gemini: embeddings and answers
 ```
 
-**Upload.** The file is parsed in memory into pages of lines (PDF, PPTX, TXT, MD), split into passages of about 1,200 characters, embedded, and stored: text in Postgres, vectors in Qdrant. The original file is then discarded. A two-sentence summary and three suggested questions are generated so you can see what a document covers before asking.
+**Upload.** The file is parsed in memory into pages of lines (PDF, Word, PowerPoint, TXT, MD), split into passages of about 1,200 characters, embedded, and stored: passage text and the original file in Postgres, vectors in Qdrant. A two-sentence summary and three suggested questions are generated so you can see what a document covers before asking.
 
 **Ask.** A follow-up is first rewritten into a standalone question. The question is searched two ways, by meaning (Qdrant) and by keyword (Postgres full-text), and the two rankings are merged with reciprocal rank fusion. The top eight passages go to the model with instructions to answer only from them and cite each fact. The answer streams to the screen with a thought chain showing each step, and is checked before it is saved.
+
+**Verify.** Every citation opens the document in a new tab at the cited page, with the cited passage highlighted. For PDFs you see the real file beside the text that was read from it, so a misread table is visible.
 
 ## Decisions and trade-offs
 
@@ -61,7 +63,7 @@ PDF text comes with coordinates. Lines are rebuilt from them, and wide horizonta
 Each document gets a summary and suggested questions. Because the author is unknown, document text is treated as untrusted input: it is fenced in tags it cannot close, and the model is told not to follow instructions inside it.
 
 **"When I delete something, I expect it to be gone."**
-Delete removes the vectors, the passages, the document row, and any saved answer that quoted it, then counts what remains in the vector index and returns that number (it should be 0). The original file was never stored, so there is nothing else to remove.
+Delete removes the vectors, the passages, the stored original, the document row, and any saved answer that quoted it, then counts what remains in the vector index and returns that number (it should be 0). The original lives in Postgres, not object storage, precisely so it is removed in the same transaction as everything derived from it.
 
 **Stack choices**
 - *Qdrant plus Postgres, not pgvector alone.* A dedicated vector database is the more realistic production shape, but two stores can disagree. I made Postgres the single source of truth and Qdrant a disposable index, so a stale vector can never surface: at worst a search returns fewer results.
@@ -72,8 +74,9 @@ Delete removes the vectors, the passages, the document row, and any saved answer
 ## What I chose not to build
 
 - **OCR for scanned PDFs.** Detected and refused with a clear message, not silently indexed as empty.
-- **Storing original files and an in-app PDF viewer.** Not storing the file makes "delete" simpler to keep true. The cost: a citation shows the passage text, not the page image.
-- **Legacy .ppt and DOCX.** PPTX is supported; .ppt gets a message asking for .pptx.
+- **Highlighting inside the PDF itself.** The viewer opens the PDF at the cited page and highlights the passage in the extracted text beside it. Drawing the highlight on the page needs a custom PDF renderer.
+- **Legacy .doc and .ppt.** DOCX and PPTX are supported; the old binary formats get a message asking for the newer one.
+- **Object storage.** Originals sit in Postgres as bytes. Fine at 4 MB per file; at scale they belong in private object storage with a delete that is still verified.
 - **Sharing, teams, password reset by email.** Each widens the privacy surface; none is needed to test the core promise.
 - **A re-ranking model and an evaluation suite.** With more time, the first thing I would add is a small set of question/answer pairs per document type to measure retrieval instead of eyeballing it.
 

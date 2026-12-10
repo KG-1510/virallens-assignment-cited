@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { chunkPages } from "../src/ingest/chunk";
-import { itemsToLines, slideXmlToLines } from "../src/ingest/parse";
+import { docxXmlToLines, itemsToLines, slideXmlToLines } from "../src/ingest/parse";
 import { NOT_FOUND_MESSAGE, buildPrompt, finalizeAnswer } from "../src/rag/answer";
 import { rrf } from "../src/rag/fusion";
 import { pca2d } from "../src/rag/pca";
@@ -44,6 +44,15 @@ describe("pptx", () => {
     const xml = `<p:sld><a:p><a:r><a:t>Q3 </a:t></a:r><a:r><a:t>Results &amp; outlook</a:t></a:r></a:p>
       <a:tbl><a:tr h="1"><a:tc><a:txBody><a:p><a:r><a:t>Region</a:t></a:r></a:p></a:txBody></a:tc><a:tc><a:txBody><a:p><a:r><a:t>Revenue</a:t></a:r></a:p></a:txBody></a:tc></a:tr></a:tbl></p:sld>`;
     expect(slideXmlToLines(xml)).toEqual(["Q3 Results & outlook", "Region | Revenue"]);
+  });
+});
+
+describe("docx", () => {
+  it("reads paragraphs and tables in document order", () => {
+    const xml = `<w:body><w:p><w:pPr/><w:r><w:t xml:space="preserve">Notice </w:t></w:r><w:r><w:t>period</w:t></w:r></w:p>
+      <w:tbl><w:tr><w:tc><w:p><w:r><w:t>Role</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Days</w:t></w:r></w:p></w:tc></w:tr></w:tbl>
+      <w:p><w:r><w:t>End.</w:t></w:r></w:p></w:body>`;
+    expect(docxXmlToLines(xml)).toEqual(["Notice period", "Role | Days", "End."]);
   });
 });
 

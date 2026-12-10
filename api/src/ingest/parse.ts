@@ -5,7 +5,7 @@ import { AppError } from "../errors";
 
 export type Unit = "page" | "slide" | "section";
 export type Page = { page: number; lines: string[] };
-export type Parsed = { kind: "pdf" | "pptx" | "txt" | "md"; unit: Unit; pages: Page[] };
+export type Parsed = { kind: "pdf" | "pptx" | "docx" | "txt" | "md"; unit: Unit; pages: Page[] };
 
 /** Column separator used when a PDF line has wide horizontal gaps, i.e. looks like a table row. */
 export const CELL = " | ";
@@ -105,15 +105,51 @@ function parsePptx(buf: Buffer): Page[] {
   return slides.map((s) => ({ page: s.n, lines: slideXmlToLines(strFromU8(s.data)) }));
 }
 
-function parseText(buf: Buffer): Page[] {
-  if (buf.includes(0)) throw new AppError(422, "This file does not look like plain text.");
-  const lines = buf.toString("utf8").split(/\r?\n/).map((l) => l.trimEnd());
+const wordRuns = (xml: string) =>
+  [...xml.replace(/<w:tab\/>/g, "<w:t> </w:t>").matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g)].map((m) => decodeXml(m[1] ?? "")).join("");
+
+/** Text of a Word document body, in reading order: paragraphs as lines, table rows as cells. */
+export function docxXmlToLines(xml: string): string[] {
+  const lines: string[] = [];
+  for (const [block] of xml.matchAll(/<w:tbl>[\s\S]*?<\/w:tbl>|<w:p[\s>][\s\S]*?<\/w:p>/g)) {
+    if (block.startsWith("<w:tbl>")) {
+      for (const row of block.match(/<w:tr[\s>][\s\S]*?<\/w:tr>/g) ?? []) {
+        const cells = (row.match(/<w:tc[\s>][\s\S]*?<\/w:tc>/g) ?? []).map((c) => wordRuns(c).trim());
+        if (cells.some(Boolean)) lines.push(cells.join(CELL));
+      }
+    } else {
+      const text = wordRuns(block).trim();
+      if (text) lines.push(text);
+    }
+  }
+  return lines;
+}
+
+/** Word and text files have no fixed pages, so lines are grouped into numbered sections. */
+function toSections(lines: string[]): Page[] {
   const pages: Page[] = [];
   const PER_SECTION = 40;
   for (let i = 0; i < lines.length; i += PER_SECTION) {
     pages.push({ page: pages.length + 1, lines: lines.slice(i, i + PER_SECTION).filter((l) => l.trim()) });
   }
   return pages;
+}
+
+function parseDocx(buf: Buffer): Page[] {
+  let files: Record<string, Uint8Array>;
+  try {
+    files = unzipSync(new Uint8Array(buf), { filter: (f) => f.name === "word/document.xml" && f.originalSize < 40_000_000 });
+  } catch {
+    throw new AppError(422, "This file is not a valid Word document.");
+  }
+  const body = files["word/document.xml"];
+  if (!body) throw new AppError(422, "This file is not a valid Word document.");
+  return toSections(docxXmlToLines(strFromU8(body)));
+}
+
+function parseText(buf: Buffer): Page[] {
+  if (buf.includes(0)) throw new AppError(422, "This file does not look like plain text.");
+  return toSections(buf.toString("utf8").split(/\r?\n/).map((l) => l.trimEnd()));
 }
 
 /** Chooses a parser from the extension, then checks the bytes actually match it. */
@@ -127,12 +163,17 @@ export async function parseFile(buf: Buffer, filename: string): Promise<Parsed> 
   } else if (ext === "pptx") {
     if (!magic.startsWith("PK")) throw new AppError(422, "This file is not a valid .pptx presentation.");
     parsed = { kind: "pptx", unit: "slide", pages: parsePptx(buf) };
+  } else if (ext === "docx") {
+    if (!magic.startsWith("PK")) throw new AppError(422, "This file is not a valid Word document.");
+    parsed = { kind: "docx", unit: "section", pages: parseDocx(buf) };
+  } else if (ext === "doc") {
+    throw new AppError(415, "Old .doc files are not supported. Save the file as .docx and upload that.");
   } else if (ext === "txt" || ext === "md") {
     parsed = { kind: ext, unit: "section", pages: parseText(buf) };
   } else if (ext === "ppt") {
     throw new AppError(415, "Old .ppt files are not supported. Save the deck as .pptx and upload that.");
   } else {
-    throw new AppError(415, "Supported files: PDF, PPTX, TXT and MD.");
+    throw new AppError(415, "Supported files: PDF, Word (.docx), PowerPoint (.pptx), TXT and MD.");
   }
   parsed.pages = parsed.pages.filter((p) => p.lines.length);
   if (!parsed.pages.length) {
