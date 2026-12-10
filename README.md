@@ -9,6 +9,8 @@
 
 <p align="center"><strong>Answers from your documents, traced to the page.</strong></p>
 
+<p align="center"><a href="https://cited-web.vercel.app"><strong>Live demo: cited-web.vercel.app</strong></a></p>
+
 ## Overview
 
 Cited is a web app where anyone can sign up, upload their own documents, and ask questions about them in plain language. It was built from scratch for the ViralLens take-home using retrieval-augmented generation (RAG).
@@ -29,7 +31,8 @@ It is built for people who make real decisions from the answers. So it does thre
 | **File types** | PDF, Word (.docx), PowerPoint (.pptx), TXT, Markdown |
 | **Auth** | Email and password, bcrypt hashes, httpOnly session cookie |
 | **Hosting** | Vercel: one project for the web app, one for the API |
-| **Status** | Runs locally end to end. Tested: sign-up, upload, cited answers, refusals, privacy between two accounts, version replace, delete |
+| **Live** | https://cited-web.vercel.app (API: https://cited-api.vercel.app) |
+| **Status** | Deployed and runs end to end. Tested: sign-up, upload, cited answers, refusals, privacy between two accounts, version replace, delete |
 
 What you can do in the app:
 
@@ -222,7 +225,7 @@ The browser only ever talks to the web app's own origin. Next.js forwards `/api/
 | Claude Code plugins | Superpowers (design before build, verify before done), Context7 (current library docs), Impeccable and frontend-design (UI review), Neon |
 | Neon CLI | Linking the repository to the database |
 
-Details, the main prompts, and five places the AI was wrong are in [docs/ai-setup.md](docs/ai-setup.md).
+Details, the main prompts, and six places the AI was wrong are in [docs/ai-setup.md](docs/ai-setup.md).
 
 ## Decisions and trade-offs
 
@@ -284,4 +287,4 @@ Delete is one database transaction: the passages, their embeddings, the stored o
 
 ## AI setup
 
-See [docs/ai-setup.md](docs/ai-setup.md): tools, `CLAUDE.md`, `AGENTS.md`, the rule files in `.claude/rules/`, the main prompts, decisions where I overrode the AI, and five places the AI was wrong and how each was caught.
+See [docs/ai-setup.md](docs/ai-setup.md): tools, `CLAUDE.md`, `AGENTS.md`, the rule files in `.claude/rules/`, the main prompts, decisions where I overrode the AI, and six places the AI was wrong and how each was caught.

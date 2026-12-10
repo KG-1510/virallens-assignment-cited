@@ -1,5 +1,5 @@
-import { generateText } from "./gemini";
-import type { Retrieved } from "./retrieve";
+import { generateText } from "./gemini.js";
+import type { Retrieved } from "./retrieve.js";
 
 export const NOT_FOUND = "NOT_FOUND";
 export const NOT_FOUND_MESSAGE =

@@ -26,4 +26,6 @@
 4. **A browser API changed under it.** The AI wrote `useEffect(() => el.scrollIntoView())`. In current Chromium `scrollIntoView` returns a Promise, React treats an effect's return value as a cleanup function, and the chat page crashed with "destroy is not a function". Typecheck and the production build both passed. It was only caught by opening the page in a browser.
 5. **A model that exists but does not answer.** The AI took the chat model name from current docs. The model was real, but the free tier returned 503 "high demand" on every call, and because summaries are allowed to fail quietly, uploads looked fine while chat was broken. Caught by the first end-to-end question. Fixed with a fallback chain of models.
 
-The pattern in all five: each mistake was caught by running the thing or checking a primary source. Nothing here was caught by re-reading the AI's own explanation.
+6. **Code that builds but does not start.** The AI wrote the API's imports without file extensions (`from "./auth"`). The local runner and the type check both accept that. Vercel runs the compiled files as native Node modules, which require `./auth.js`, so the deployed API built successfully and then crashed on its first request. Caught by calling `/api/health` on the live URL and reading the function log.
+
+The pattern in all six: each mistake was caught by running the thing or checking a primary source. Nothing here was caught by re-reading the AI's own explanation.

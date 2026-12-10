@@ -1,12 +1,12 @@
 import { Router } from "express";
 import multer from "multer";
-import { config } from "../config";
-import { userId } from "../auth";
-import { query, transaction } from "../db";
-import { AppError } from "../errors";
-import { ingestDocument } from "../ingest/pipeline";
-import { pca2d } from "../rag/pca";
-import { hydrate } from "../rag/retrieve";
+import { config } from "../config.js";
+import { userId } from "../auth.js";
+import { query, transaction } from "../db.js";
+import { AppError } from "../errors.js";
+import { ingestDocument } from "../ingest/pipeline.js";
+import { pca2d } from "../rag/pca.js";
+import { hydrate } from "../rag/retrieve.js";
 
 // Files are parsed in memory. The original is kept in Postgres (not object storage) so that
 // deleting a document removes it in the same transaction as everything derived from it.

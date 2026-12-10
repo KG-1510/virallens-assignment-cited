@@ -1,10 +1,10 @@
 import express, { type NextFunction, type Request, type Response } from "express";
 import { MulterError } from "multer";
-import { authRouter, requireAuth } from "./auth";
-import { config } from "./config";
-import { AppError } from "./errors";
-import { chatRouter } from "./routes/chat";
-import { documentsRouter } from "./routes/documents";
+import { authRouter, requireAuth } from "./auth.js";
+import { config } from "./config.js";
+import { AppError } from "./errors.js";
+import { chatRouter } from "./routes/chat.js";
+import { documentsRouter } from "./routes/documents.js";
 
 const app = express();
 app.disable("x-powered-by");

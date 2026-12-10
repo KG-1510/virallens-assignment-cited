@@ -1,7 +1,7 @@
-import { config } from "../config";
-import { query } from "../db";
-import { rrf } from "./fusion";
-import { embed } from "./gemini";
+import { config } from "../config.js";
+import { query } from "../db.js";
+import { rrf } from "./fusion.js";
+import { embed } from "./gemini.js";
 
 export type Retrieved = {
   id: string;

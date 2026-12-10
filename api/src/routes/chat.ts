@@ -1,11 +1,11 @@
 import { Router, type Response } from "express";
 import { z } from "zod";
-import { userId } from "../auth";
-import { query } from "../db";
-import { AppError } from "../errors";
-import { ANSWER_SYSTEM, NOT_FOUND, NOT_FOUND_MESSAGE, buildPrompt, condenseQuestion, finalizeAnswer, type Turn } from "../rag/answer";
-import { streamText } from "../rag/gemini";
-import { retrieve, type Retrieved } from "../rag/retrieve";
+import { userId } from "../auth.js";
+import { query } from "../db.js";
+import { AppError } from "../errors.js";
+import { ANSWER_SYSTEM, NOT_FOUND, NOT_FOUND_MESSAGE, buildPrompt, condenseQuestion, finalizeAnswer, type Turn } from "../rag/answer.js";
+import { streamText } from "../rag/gemini.js";
+import { retrieve, type Retrieved } from "../rag/retrieve.js";
 
 const body = z.object({
   conversationId: z.string().uuid().optional(),
@@ -72,7 +72,7 @@ chatRouter.delete("/conversations/:id", async (req, res) => {
 chatRouter.post("/chat", async (req, res) => {
   const uid = userId(res);
   const parsed = body.safeParse(req.body);
-  if (!parsed.success) throw new AppError(400, parsed.error.issues[0]?.message ?? "Invalid input");
+  if (!parsed.success) throw new AppError(400, "Type a question of up to 2,000 characters and try again.");
   const { message } = parsed.data;
 
   let conversationId = parsed.data.conversationId;

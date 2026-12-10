@@ -1,7 +1,7 @@
 import { unzipSync, strFromU8 } from "fflate";
 import { extractTextItems, getDocumentProxy } from "unpdf";
-import { config } from "../config";
-import { AppError } from "../errors";
+import { config } from "../config.js";
+import { AppError } from "../errors.js";
 
 export type Unit = "page" | "slide" | "section";
 export type Page = { page: number; lines: string[] };

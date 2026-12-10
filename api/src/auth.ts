@@ -2,9 +2,9 @@ import bcrypt from "bcryptjs";
 import { Router, type NextFunction, type Request, type Response } from "express";
 import { SignJWT, jwtVerify } from "jose";
 import { z } from "zod";
-import { config, isProd } from "./config";
-import { query } from "./db";
-import { AppError } from "./errors";
+import { config, isProd } from "./config.js";
+import { query } from "./db.js";
+import { AppError } from "./errors.js";
 
 const COOKIE = "session";
 const WEEK_SECONDS = 60 * 60 * 24 * 7;

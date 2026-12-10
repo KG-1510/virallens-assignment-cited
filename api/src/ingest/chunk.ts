@@ -1,4 +1,4 @@
-import { CELL, type Page } from "./parse";
+import { CELL, type Page } from "./parse.js";
 
 export type Chunk = { idx: number; content: string; pageStart: number; pageEnd: number };
 

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { chunkPages } from "../src/ingest/chunk";
-import { docxXmlToLines, itemsToLines, slideXmlToLines } from "../src/ingest/parse";
-import { NOT_FOUND_MESSAGE, buildPrompt, finalizeAnswer } from "../src/rag/answer";
-import { rrf } from "../src/rag/fusion";
-import { pca2d } from "../src/rag/pca";
+import { chunkPages } from "../src/ingest/chunk.js";
+import { docxXmlToLines, itemsToLines, slideXmlToLines } from "../src/ingest/parse.js";
+import { NOT_FOUND_MESSAGE, buildPrompt, finalizeAnswer } from "../src/rag/answer.js";
+import { rrf } from "../src/rag/fusion.js";
+import { pca2d } from "../src/rag/pca.js";
 
 
 const item = (str: string, x: number, y: number) => ({ str, x, y, width: str.length * 5, fontSize: 10 });

@@ -1,11 +1,11 @@
 import { createHash, randomUUID } from "node:crypto";
-import { config } from "../config";
-import { query, transaction } from "../db";
-import { AppError } from "../errors";
-import { embed, generateText } from "../rag/gemini";
-import { toVector } from "../rag/retrieve";
-import { chunkPages } from "./chunk";
-import { parseFile } from "./parse";
+import { config } from "../config.js";
+import { query, transaction } from "../db.js";
+import { AppError } from "../errors.js";
+import { embed, generateText } from "../rag/gemini.js";
+import { toVector } from "../rag/retrieve.js";
+import { chunkPages } from "./chunk.js";
+import { parseFile } from "./parse.js";
 
 type DocRow = { id: string; version: number; content_hash: string; status: string };
 

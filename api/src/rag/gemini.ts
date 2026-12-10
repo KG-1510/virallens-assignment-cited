@@ -1,6 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
-import { config } from "../config";
-import { AppError } from "../errors";
+import { config } from "../config.js";
+import { AppError } from "../errors.js";
 
 let client: GoogleGenAI | undefined;
 function ai(): GoogleGenAI {

@@ -1,5 +1,5 @@
 import { Pool } from "@neondatabase/serverless";
-import { config } from "./config";
+import { config } from "./config.js";
 
 export const pool = new Pool({ connectionString: config.DATABASE_URL });
 
