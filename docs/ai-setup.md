@@ -28,4 +28,6 @@
 
 6. **Code that builds but does not start.** The AI wrote the API's imports without file extensions (`from "./auth"`). The local runner and the type check both accept that. Vercel runs the compiled files as native Node modules, which require `./auth.js`, so the deployed API built successfully and then crashed on its first request. Caught by calling `/api/health` on the live URL and reading the function log.
 
-The pattern in all six: each mistake was caught by running the thing or checking a primary source. Nothing here was caught by re-reading the AI's own explanation.
+7. **A shell script that behaved differently than assumed.** The AI generated the README logo files with a loop that relied on word splitting, which zsh does not do by default. The files were written with the wrong names, so the logo at the top of the README was a broken image. The AI had reported the README as done without looking at it rendered. Caught by me, on GitHub.
+
+The pattern in all seven: each mistake was caught by running the thing or checking a primary source. Nothing here was caught by re-reading the AI's own explanation.

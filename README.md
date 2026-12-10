@@ -225,7 +225,7 @@ The browser only ever talks to the web app's own origin. Next.js forwards `/api/
 | Claude Code plugins | Superpowers (design before build, verify before done), Context7 (current library docs), Impeccable and frontend-design (UI review), Neon |
 | Neon CLI | Linking the repository to the database |
 
-Details, the main prompts, and six places the AI was wrong are in [docs/ai-setup.md](docs/ai-setup.md).
+Details, the main prompts, and seven places the AI was wrong are in [docs/ai-setup.md](docs/ai-setup.md).
 
 ## Decisions and trade-offs
 
@@ -287,4 +287,4 @@ Delete is one database transaction: the passages, their embeddings, the stored o
 
 ## AI setup
 
-See [docs/ai-setup.md](docs/ai-setup.md): tools, `CLAUDE.md`, `AGENTS.md`, the rule files in `.claude/rules/`, the main prompts, decisions where I overrode the AI, and six places the AI was wrong and how each was caught.
+See [docs/ai-setup.md](docs/ai-setup.md): tools, `CLAUDE.md`, `AGENTS.md`, the rule files in `.claude/rules/`, the main prompts, decisions where I overrode the AI, and seven places the AI was wrong and how each was caught.
