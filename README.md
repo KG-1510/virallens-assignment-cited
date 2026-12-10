@@ -251,7 +251,7 @@ Delete is one database transaction: the passages, their embeddings, the stored o
 
 **Stack choices**
 - *pgvector in Postgres, not a separate vector database.* I started with Qdrant Cloud; its free tier stopped accepting new clusters mid-build. One database is the better answer for this product anyway: privacy is one `WHERE user_id` clause, version swaps and deletes are one transaction, and there is no second system to drift out of sync.
-- *Gemini free tier.* Reviewers can run this at no cost. The price is rate limits, hence the upload caps, sequential uploads, and a fallback chain of three chat models for when one is overloaded.
+- *Gemini free tier.* Reviewers can run this at no cost. The price is rate limits, hence the upload caps, sequential uploads, and a fallback chain of six chat models, because each free model has its own daily request cap and can be overloaded.
 - *Express on Vercel serverless.* One platform, zero servers. The price is a 4.5 MB request limit, so uploads are capped at 4 MB.
 - *No RAG framework.* The pipeline is about 600 lines I can explain line by line.
 

@@ -12,7 +12,7 @@ const schema = z.object({
   // Tried in order. The free tier often answers 503 "high demand" for the newest model.
   GEMINI_CHAT_MODELS: z
     .string()
-    .default("gemini-3.8-flash,gemini-3.7-flash,gemini-3.5-flash")
+    .default("gemini-3.8-flash,gemini-3.7-flash,gemini-3.6-flash,gemini-3.5-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite")
     .transform((v) => v.split(",").map((m) => m.trim()).filter(Boolean)),
   GEMINI_EMBED_MODEL: z.string().default("gemini-embedding-001"),
   // The chunks.embedding column is vector(768); change both together.

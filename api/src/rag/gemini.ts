@@ -31,7 +31,8 @@ async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
 
 /**
  * Runs a chat call against each configured model in turn. An overloaded or rate-limited model
- * gets one short retry, then the next model is tried, so one busy model does not fail the answer.
+ * (503) gets one short retry; a model that is out of quota (429) is skipped at once, because each
+ * free model has its own daily cap. One busy or exhausted model does not fail the answer.
  */
 async function withChatModel<T>(fn: (model: string) => Promise<T>): Promise<T> {
   let last: unknown;
@@ -43,12 +44,13 @@ async function withChatModel<T>(fn: (model: string) => Promise<T>): Promise<T> {
         last = err;
         const status = (err as { status?: number }).status;
         if (status !== 429 && status !== 503) throw err;
+        if (status === 429) break;
         if (attempt === 0) await sleep(1200);
       }
     }
   }
   const status = (last as { status?: number }).status;
-  throw new AppError(503, status === 429 ? "The free AI quota is exhausted for now. Try again in a minute." : "The AI model is overloaded right now. Try again in a moment.");
+  throw new AppError(503, status === 429 ? "The free AI quota for today is used up on every model. Try again later." : "The AI model is overloaded right now. Try again in a moment.");
 }
 
 export type EmbedTask = "RETRIEVAL_DOCUMENT" | "RETRIEVAL_QUERY";
